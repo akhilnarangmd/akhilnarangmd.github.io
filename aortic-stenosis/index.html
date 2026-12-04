@@ -193,33 +193,54 @@ footer { text-align: center; padding: 18px; font-size: 0.77rem; color: #718096; 
     <div class="grid-2">
       <div class="card">
         <div class="card-title">Method</div>
-        <div class="card-heading">Projected AVA — Flow Normalization</div>
-        <div class="info-note blue">📖 Projected AVA normalizes AVA to a standardized flow rate of 250 mL/s. Useful in low-flow states where true AVA may be underestimated. Based on Dumesnil/Pibarot methodology.</div>
+        <div class="card-heading">Projected AVA at Normal Flow (250 mL/s)</div>
+        <div class="info-note blue">📖 Projected AVA estimates what the valve area would be at a normal transvalvular flow rate of 250 mL/s, using rest and peak low-dose dobutamine measurements. Most useful when DSE is inconclusive because flow did not normalize. Blais et al., Circulation 2006 (TOPAS).</div>
 
         <div class="input-group">
-          <label>Measured AVA</label>
-          <span class="hint">From continuity equation at current flow state</span>
-          <div class="input-row"><input type="number" id="p-ava" placeholder="e.g. 0.85" step="0.01" min="0"/><span class="unit">cm²</span></div>
-        </div>
-        <div class="input-group">
-          <label>LVOT VTI</label>
-          <div class="input-row"><input type="number" id="p-lvotvti" placeholder="e.g. 16" step="0.1" min="0"/><span class="unit">cm</span></div>
-        </div>
-        <div class="input-group">
-          <label>LVOT Diameter</label>
+          <label>LVOT Diameter <span style="font-weight:400;color:#718096">(constant — measured once)</span></label>
+          <span class="hint">PLAX, midsystole, inner edge-to-inner edge</span>
           <div class="input-row"><input type="number" id="p-lvotd" placeholder="e.g. 2.0" step="0.01" min="0"/><span class="unit">cm</span></div>
         </div>
+        <div style="font-size:0.82rem;font-weight:700;color:#1a365d;margin-top:14px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;">Baseline (Rest)</div>
         <div class="input-group">
-          <label>Heart Rate</label>
-          <div class="input-row"><input type="number" id="p-hr" placeholder="e.g. 65" step="1" min="30" max="200"/><span class="unit">bpm</span></div>
+          <label>LVOT VTI</label>
+          <span class="hint">PWD at LVOT</span>
+          <div class="input-row"><input type="number" id="p-r-lvotvti" placeholder="e.g. 14" step="0.1" min="0"/><span class="unit">cm</span></div>
+        </div>
+        <div class="input-group">
+          <label>AV VTI</label>
+          <span class="hint">CWD through aortic valve</span>
+          <div class="input-row"><input type="number" id="p-r-avvti" placeholder="e.g. 70" step="0.1" min="0"/><span class="unit">cm</span></div>
+        </div>
+        <div class="input-group">
+          <label>LV Ejection Time</label>
+          <span class="hint">Onset to end of aortic flow on CWD</span>
+          <div class="input-row"><input type="number" id="p-r-et" placeholder="e.g. 320" step="1" min="0"/><span class="unit">ms</span></div>
+        </div>
+        <div style="font-size:0.82rem;font-weight:700;color:#1a365d;margin-top:14px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;">Peak Dobutamine</div>
+        <div class="input-group">
+          <label>LVOT VTI</label>
+          <span class="hint">PWD at LVOT</span>
+          <div class="input-row"><input type="number" id="p-p-lvotvti" placeholder="e.g. 19" step="0.1" min="0"/><span class="unit">cm</span></div>
+        </div>
+        <div class="input-group">
+          <label>AV VTI</label>
+          <span class="hint">CWD through aortic valve</span>
+          <div class="input-row"><input type="number" id="p-p-avvti" placeholder="e.g. 85" step="0.1" min="0"/><span class="unit">cm</span></div>
+        </div>
+        <div class="input-group">
+          <label>LV Ejection Time</label>
+          <span class="hint">Onset to end of aortic flow on CWD</span>
+          <div class="input-row"><input type="number" id="p-p-et" placeholder="e.g. 300" step="1" min="0"/><span class="unit">ms</span></div>
         </div>
 
         <div class="formula">
-          LVOT CSA &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= π × (d/2)²<br/>
-          SV &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= LVOT CSA × LVOT VTI<br/>
-          Flow rate &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= SV × HR / 60 (mL/s)<br/>
-          Proj. AVA &nbsp;&nbsp;&nbsp;&nbsp;= AVA × (250 / Flow rate)<br/>
-          <span style="color:#1a365d">Target flow: 250 mL/s (normal reference)</span>
+          SV &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= LVOT CSA × LVOT VTI<br/>
+          AVA &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= SV / AV VTI<br/>
+          Flow (Q) &nbsp;&nbsp;&nbsp;&nbsp;= SV / LV ejection time (mL/s)<br/>
+          Compliance &nbsp;&nbsp;= (AVA<sub>peak</sub> − AVA<sub>rest</sub>) / (Q<sub>peak</sub> − Q<sub>rest</sub>)<br/>
+          Proj. AVA &nbsp;&nbsp;&nbsp;= AVA<sub>rest</sub> + Compliance × (250 − Q<sub>rest</sub>)<br/>
+          <span style="color:#1a365d">Projected AVA ≤1.0 cm² → true severe AS<br/>Projected AVA &gt;1.0 cm² → pseudo-severe AS</span>
         </div>
 
         <button class="btn-calc" onclick="calcProj()">▶ Calculate</button>
@@ -229,7 +250,7 @@ footer { text-align: center; padding: 18px; font-size: 0.77rem; color: #718096; 
       <div class="card">
         <div class="card-title">Results</div>
         <div class="card-heading">Projected AVA</div>
-        <div id="proj-out"><div class="result-empty">Enter values and click Calculate</div></div>
+        <div id="proj-out"><div class="result-empty">Enter rest and peak values and click Calculate</div></div>
       </div>
     </div>
   </div>
@@ -388,8 +409,8 @@ footer { text-align: center; padding: 18px; font-size: 0.77rem; color: #718096; 
         <div class="input-row"><input type="number" id="dse-base-avvti" placeholder="e.g. 70" step="0.1" min="0"/><span class="unit">cm</span></div>
       </div>
       <div class="input-group">
-        <label>AV Peak Gradient</label>
-        <span class="hint">CWD — peak instantaneous gradient</span>
+        <label>AV Mean Gradient</label>
+        <span class="hint">CWD — mean gradient (traced envelope)</span>
         <div class="input-row"><input type="number" id="dse-base-mg" placeholder="e.g. 25" step="1" min="0"/><span class="unit">mmHg</span></div>
       </div>
 
@@ -406,17 +427,17 @@ footer { text-align: center; padding: 18px; font-size: 0.77rem; color: #718096; 
         <div class="input-row"><input type="number" id="dse-peak-avvti" placeholder="e.g. 90" step="0.1" min="0"/><span class="unit">cm</span></div>
       </div>
       <div class="input-group">
-        <label>AV Peak Gradient</label>
-        <span class="hint">CWD — peak instantaneous gradient</span>
+        <label>AV Mean Gradient</label>
+        <span class="hint">CWD — mean gradient (traced envelope)</span>
         <div class="input-row"><input type="number" id="dse-peak-mg" placeholder="e.g. 38" step="1" min="0"/><span class="unit">mmHg</span></div>
       </div>
 
       <div class="formula">
         AVA (rest/stress) = LVOT CSA × LVOT VTI / AV VTI<br/>
         Contractile Reserve: ΔLVOT VTI ≥20%<br/>
-        True Severe: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;peak AVA ≤1.0 cm² AND peak ΔP ≥40 mmHg<br/>
+        True Severe: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;peak AVA ≤1.0 cm² AND mean ΔP ≥40 mmHg<br/>
         Pseudo-severe: &nbsp;&nbsp;&nbsp;&nbsp;peak AVA &gt;1.0 cm² at any flow<br/>
-        Indeterminate: &nbsp;&nbsp;&nbsp;&nbsp;AVA ≤1.0 but peak ΔP &lt;40
+        Indeterminate: &nbsp;&nbsp;&nbsp;&nbsp;AVA ≤1.0 but mean ΔP &lt;40 → projected AVA or CT calcium
       </div>
 
       <button class="btn-calc" onclick="calcDSE()">▶ Analyze DSE</button>
@@ -506,21 +527,21 @@ footer { text-align: center; padding: 18px; font-size: 0.77rem; color: #718096; 
       <div class="cutoff-col" style="background:#fff5f5;border-color:#fc8181;">
         <div class="cutoff-head severe">True Severe AS</div>
         <div class="ci"><span>Peak AVA</span><strong>≤ 1.0 cm²</strong></div>
-        <div class="ci"><span>Peak ΔP</span><strong>≥ 40 mmHg</strong></div>
+        <div class="ci"><span>Mean ΔP at peak dose</span><strong>≥ 40 mmHg</strong></div>
         <div class="ci"><span>Contractile reserve</span><strong>Present</strong></div>
         <div class="ci"><span>→ AVR indicated</span></div>
       </div>
       <div class="cutoff-col" style="background:#f0fff4;border-color:#9ae6b4;">
         <div class="cutoff-head mild">Pseudo-Severe AS</div>
         <div class="ci"><span>Peak AVA</span><strong>&gt; 1.0 cm²</strong></div>
-        <div class="ci"><span>Peak ΔP</span><strong>Any</strong></div>
+        <div class="ci"><span>Mean ΔP at peak dose</span><strong>Any</strong></div>
         <div class="ci"><span>→ Moderate AS</span></div>
         <div class="ci"><span>→ Medical therapy</span></div>
       </div>
       <div class="cutoff-col">
         <div class="cutoff-head moderate">Indeterminate</div>
         <div class="ci"><span>Peak AVA</span><strong>≤ 1.0 cm²</strong></div>
-        <div class="ci"><span>Peak ΔP</span><strong>&lt; 40 mmHg</strong></div>
+        <div class="ci"><span>Mean ΔP at peak dose</span><strong>&lt; 40 mmHg</strong></div>
         <div class="ci"><span>No contractile reserve</span></div>
         <div class="ci"><span>→ CT Ca scoring</span></div>
       </div>
@@ -528,13 +549,24 @@ footer { text-align: center; padding: 18px; font-size: 0.77rem; color: #718096; 
 
     <hr class="divider"/>
     <p class="sec-h">Aortic Valve Calcium Scoring (CT) — Supplemental</p>
-    <div class="cutoff-grid" style="grid-template-columns:1fr;">
+    <div class="cutoff-grid" style="grid-template-columns:1fr 1fr 1fr;">
+      <div class="cutoff-col" style="background:#fff5f5;border-color:#fc8181;">
+        <div class="cutoff-head severe" style="font-size:0.68rem;">Severe AS Highly Likely</div>
+        <div class="ci"><span>Men</span><strong>&gt; 3000 AU</strong></div>
+        <div class="ci"><span>Women</span><strong>&gt; 1600 AU</strong></div>
+      </div>
       <div class="cutoff-col">
-        <div class="cutoff-head severe" style="font-size:0.68rem;">Severe AS (CT Ca)</div>
-        <div class="ci"><span>Men</span><strong>≥ 2000 AU</strong></div>
-        <div class="ci"><span>Women</span><strong>≥ 1600 AU</strong></div>
+        <div class="cutoff-head severe" style="font-size:0.68rem;">Severe AS Likely</div>
+        <div class="ci"><span>Men</span><strong>&gt; 2000 AU</strong></div>
+        <div class="ci"><span>Women</span><strong>&gt; 1200 AU</strong></div>
+      </div>
+      <div class="cutoff-col" style="background:#f0fff4;border-color:#9ae6b4;">
+        <div class="cutoff-head mild" style="font-size:0.68rem;">Severe AS Unlikely</div>
+        <div class="ci"><span>Men</span><strong>&lt; 1600 AU</strong></div>
+        <div class="ci"><span>Women</span><strong>&lt; 800 AU</strong></div>
       </div>
     </div>
+    <p style="font-size:0.72rem;color:#718096;margin-top:8px;">Agatston units, ESC/EACTS thresholds.</p>
   </div>
 </div>
 
@@ -649,43 +681,63 @@ function clearCont() {
 }
 
 // ── Projected AVA ──
-function calcProj() {
-  const ava = +document.getElementById('p-ava').value;
-  const lvotvti = +document.getElementById('p-lvotvti').value;
-  const lvotd = +document.getElementById('p-lvotd').value;
-  const hr = +document.getElementById('p-hr').value;
-
-  if (!ava || !lvotvti || !lvotd || !hr) { document.getElementById('proj-out').innerHTML = warn('Enter all four values.'); return; }
-
+// Blais et al., Circulation 2006 (TOPAS): AVAproj = AVArest + [(AVApeak − AVArest)/(Qpeak − Qrest)] × (250 − Qrest), Q = SV / LVET
+function projAvaCalc(lvotd, rLvot, rAv, rEtMs, pLvot, pAv, pEtMs) {
   const csa = Math.PI * Math.pow(lvotd/2, 2);
-  const sv = csa * lvotvti;
-  const flowRate = (sv * hr) / 60;
-  const projAva = ava * (250 / flowRate);
+  const rSv = csa * rLvot, pSv = csa * pLvot;
+  const rAva = rSv / rAv, pAva = pSv / pAv;
+  const rQ = rSv / (rEtMs/1000), pQ = pSv / (pEtMs/1000);
+  const dQ = pQ - rQ;
+  const compliance = dQ !== 0 ? (pAva - rAva) / dQ : null;
+  const proj = compliance !== null ? rAva + compliance * (250 - rQ) : null;
+  return {csa, rSv, pSv, rAva, pAva, rQ, pQ, dQ, dQpct: dQ / rQ * 100, compliance, proj};
+}
 
-  const sevMeasured = asSev(ava, null, null);
-  const sevProj = asSev(projAva, null, null);
+function calcProj() {
+  const v = id => +document.getElementById(id).value;
+  const lvotd = v('p-lvotd'), rLvot = v('p-r-lvotvti'), rAv = v('p-r-avvti'), rEt = v('p-r-et'),
+        pLvot = v('p-p-lvotvti'), pAv = v('p-p-avvti'), pEt = v('p-p-et');
+  const out = document.getElementById('proj-out');
+
+  if (!lvotd || !rLvot || !rAv || !rEt || !pLvot || !pAv || !pEt) { out.innerHTML = warn('Enter LVOT diameter plus LVOT VTI, AV VTI, and ejection time at rest and at peak dobutamine.'); return; }
+  if (rEt < 100 || rEt > 600 || pEt < 100 || pEt > 600) { out.innerHTML = warn('Ejection time should be entered in milliseconds (typically 200–400 ms).'); return; }
+
+  const r = projAvaCalc(lvotd, rLvot, rAv, rEt, pLvot, pAv, pEt);
+  const flowBadge = q => ({cls: q < 200 ? 'badge-severe' : q < 250 ? 'badge-moderate' : 'badge-mild', label: q < 200 ? 'Low Flow' : q < 250 ? 'Below Normal' : 'Normal'});
+  const avaBadge = a => ({cls: a <= 1.0 ? 'badge-severe' : 'badge-moderate', label: a <= 1.0 ? '≤1.0 cm²' : '>1.0 cm²'});
 
   let html = '';
-  html += row('Measured AVA', 'At current flow state', ava.toFixed(2), 'cm²', {cls: sevBadge(sevMeasured), label: sevLabel(sevMeasured)});
-  html += row('Stroke Volume', 'LVOT CSA × LVOT VTI', sv.toFixed(1), 'mL', null);
-  html += row('Flow Rate', 'SV × HR / 60', flowRate.toFixed(0), 'mL/s', {cls: flowRate < 200 ? 'badge-severe' : flowRate < 250 ? 'badge-moderate' : 'badge-mild', label: flowRate < 200 ? 'Low Flow' : flowRate < 250 ? 'Below Normal' : 'Normal'});
-  html += row('Projected AVA', 'Normalized to 250 mL/s', projAva.toFixed(2), 'cm²', {cls: sevBadge(sevProj), label: sevLabel(sevProj)});
+  html += row('AVA (Rest)', 'SV / AV VTI', r.rAva.toFixed(2), 'cm²', avaBadge(r.rAva));
+  html += row('Flow Rate (Rest)', 'SV / ejection time', r.rQ.toFixed(0), 'mL/s', flowBadge(r.rQ));
+  html += row('AVA (Peak)', 'SV / AV VTI', r.pAva.toFixed(2), 'cm²', avaBadge(r.pAva));
+  html += row('Flow Rate (Peak)', 'SV / ejection time', r.pQ.toFixed(0), 'mL/s', flowBadge(r.pQ));
+  html += row('ΔFlow', '(Qpeak − Qrest) / Qrest', r.dQpct.toFixed(0), '%', {cls: r.dQpct >= 15 ? 'badge-yes' : 'badge-no', label: r.dQpct >= 15 ? '≥15% ✓' : '<15% ✗'});
 
-  const changed = sevMeasured !== sevProj;
-  html += `<div class="summary ${changed && sevProj !== 'severe' && sevProj !== 'vsevere' ? 'mild' : 'severe'}">
-    <div class="sum-label">Flow Normalization</div>
-    <div class="sum-grade ${changed ? 'g-moderate' : sevGrade(sevProj)}">${changed ? 'Reclassified' : 'Consistent'}</div>
-    <div class="sum-note">${changed
-      ? `Measured AVA (${ava.toFixed(2)} cm²) suggests ${sevLabel(sevMeasured)} AS, but projected AVA at normal flow (${projAva.toFixed(2)} cm²) suggests ${sevLabel(sevProj)} AS. Current flow rate of ${flowRate.toFixed(0)} mL/s is ${flowRate < 250 ? 'below' : 'above'} reference — AVA may be ${flowRate < 250 ? 'underestimated' : 'overestimated'} at current flow.`
-      : `Measured and projected AVA are concordant (${sevLabel(sevProj)} AS) at current flow rate of ${flowRate.toFixed(0)} mL/s.`
-    }</div>
+  if (r.dQ <= 0) {
+    html += warn('Flow rate did not increase with dobutamine, so projected AVA cannot be calculated. Consider CT calcium scoring.');
+    out.innerHTML = html; return;
+  }
+
+  html += row('Valve Compliance', 'ΔAVA / ΔQ', (r.compliance * 100).toFixed(2), 'cm² per 100 mL/s', null);
+  html += row('Projected AVA', 'At 250 mL/s', r.proj.toFixed(2), 'cm²', avaBadge(r.proj));
+
+  const trueSev = r.proj <= 1.0;
+  html += `<div class="dse-verdict ${trueSev ? 'true' : 'pseudo'}" style="margin-top:16px;">
+    <div class="v-label">Projected AVA at Normal Flow</div>
+    <div class="v-title">${trueSev ? 'True Severe AS' : 'Pseudo-Severe AS'}</div>
+    <div class="v-note">${trueSev
+      ? `Projected AVA of ${r.proj.toFixed(2)} cm² at 250 mL/s remains ≤ 1.0 cm², consistent with true severe AS.`
+      : `Projected AVA of ${r.proj.toFixed(2)} cm² at 250 mL/s is > 1.0 cm², consistent with pseudo-severe (moderate) AS.`}
+      Interpret alongside mean gradient at peak dose, contractile reserve, and CT calcium score.</div>
   </div>`;
-  document.getElementById('proj-out').innerHTML = html;
+  if (r.dQpct < 15) html += warn('Flow increased by less than 15%. Projected AVA is unreliable with a small change in flow; CT calcium scoring is preferred.');
+  if (r.pQ >= 250) html += `<div class="info-note blue" style="margin-top:10px;">Peak flow reached ≥250 mL/s, so the measured peak AVA (${r.pAva.toFixed(2)} cm²) already reflects normal flow.</div>`;
+  out.innerHTML = html;
 }
 
 function clearProj() {
-  ['p-ava','p-lvotvti','p-lvotd','p-hr'].forEach(id => document.getElementById(id).value = '');
-  document.getElementById('proj-out').innerHTML = '<div class="result-empty">Enter values and click Calculate</div>';
+  ['p-lvotd','p-r-lvotvti','p-r-avvti','p-r-et','p-p-lvotvti','p-p-avvti','p-p-et'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('proj-out').innerHTML = '<div class="result-empty">Enter rest and peak values and click Calculate</div>';
 }
 
 // ── Dimensionless Index ──
@@ -732,7 +784,7 @@ function calcLFLG() {
   if (!ava || !mg || !ef) { document.getElementById('lflg-out').innerHTML = warn('Enter AVA, mean gradient, and EF at minimum.'); return; }
 
   let svi = null, sv = null;
-  if (lvotvti && lvotd && bsa && hr) {
+  if (lvotvti && lvotd && bsa) {
     const csa = Math.PI * Math.pow(lvotd/2, 2);
     sv = csa * lvotvti;
     svi = sv / bsa;
@@ -764,7 +816,7 @@ function calcLFLG() {
     phenoNote = `EF < 50% with AVA ≤ 1.0 cm² and mean gradient < 40 mmHg${svi ? ` (SVi ${svi.toFixed(1)} mL/m²)` : ''}. LV dysfunction reduces gradient — may be true severe AS. Low-dose DSE indicated to assess contractile reserve and reclassify.`;
   } else if (!lowEF && lowFlow === true) {
     phenotype = 'Paradoxical LFLG-AS'; phenoClass = 'true';
-    phenoNote = `EF ≥ 50% with low SVi (${svi ? svi.toFixed(1) : '?'} mL/m²) and mean gradient < 40 mmHg. Concentric remodeling reduces stroke volume. CT calcium scoring (Men ≥2000 AU, Women ≥1600 AU = severe) is the preferred adjudicator.`;
+    phenoNote = `EF ≥ 50% with low SVi (${svi ? svi.toFixed(1) : '?'} mL/m²) and mean gradient < 40 mmHg. Concentric remodeling reduces stroke volume. CT calcium scoring (severe AS likely: Men >2000 AU, Women >1200 AU) is the preferred adjudicator.`;
   } else if (!lowEF && lowFlow === false) {
     phenotype = 'Normal-Flow Low-Gradient'; phenoClass = 'indeterminate';
     phenoNote = `EF ≥ 50%, SVi ≥ 35 mL/m², mean gradient < 40 mmHg with AVA ≤ 1.0 cm². Likely moderate AS or measurement error (LVOT diameter overestimation is common). Re-measure carefully.`;
@@ -798,7 +850,7 @@ function calcDSE() {
   const peakMg = +document.getElementById('dse-peak-mg').value;
 
   if (!lvotd || !baseLvotVti || !peakLvotVti || !baseMg || !peakMg) {
-    document.getElementById('dse-out').innerHTML = warn('Enter LVOT diameter, baseline and peak LVOT VTI, and mean gradients.'); return;
+    document.getElementById('dse-out').innerHTML = warn('Enter LVOT diameter, baseline and peak LVOT VTI, and baseline and peak mean gradients.'); return;
   }
 
   const csa = Math.PI * Math.pow(lvotd/2, 2);
@@ -825,12 +877,12 @@ function calcDSE() {
   html += `<div style="font-size:0.82rem;font-weight:700;color:#1a365d;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #e2e8f0;">Baseline (Rest)</div>`;
   html += row('LVOT Stroke Volume (Rest)', 'LVOT CSA × LVOT VTI', baseSv.toFixed(1), 'mL', null);
   if (baseAva) html += row('AVA (Rest)', 'SV / AV VTI', baseAva.toFixed(2), 'cm²', {cls: baseAva <= 1.0 ? 'badge-severe' : 'badge-moderate', label: baseAva <= 1.0 ? '≤1.0 cm²' : '>1.0 cm²'});
-  html += row('Peak Gradient (Rest)', '', baseMg.toFixed(0), 'mmHg', {cls: baseMg >= 40 ? 'badge-severe' : 'badge-moderate', label: baseMg >= 40 ? '≥40 mmHg' : '<40 mmHg'});
+  html += row('Mean Gradient (Rest)', '', baseMg.toFixed(0), 'mmHg', {cls: baseMg >= 40 ? 'badge-severe' : 'badge-moderate', label: baseMg >= 40 ? '≥40 mmHg' : '<40 mmHg'});
 
   html += `<div style="font-size:0.82rem;font-weight:700;color:#1a365d;margin:12px 0 8px;padding-bottom:6px;border-bottom:1px solid #e2e8f0;">Peak Dobutamine</div>`;
   html += row('LVOT Stroke Volume (Peak)', 'LVOT CSA × LVOT VTI', peakSv.toFixed(1), 'mL', null);
   if (peakAva) html += row('AVA (Peak)', 'SV / AV VTI', peakAva.toFixed(2), 'cm²', {cls: peakAva <= 1.0 ? 'badge-severe' : 'badge-mild', label: peakAva <= 1.0 ? '≤1.0 cm²' : '>1.0 cm²'});
-  html += row('Peak Gradient (Peak)', '', peakMg.toFixed(0), 'mmHg', {cls: peakMg >= 40 ? 'badge-severe' : 'badge-moderate', label: peakMg >= 40 ? '≥40 mmHg' : '<40 mmHg'});
+  html += row('Mean Gradient (Peak)', '', peakMg.toFixed(0), 'mmHg', {cls: peakMg >= 40 ? 'badge-severe' : 'badge-moderate', label: peakMg >= 40 ? '≥40 mmHg' : '<40 mmHg'});
 
   html += `<div style="font-size:0.82rem;font-weight:700;color:#1a365d;margin:12px 0 8px;padding-bottom:6px;border-bottom:1px solid #e2e8f0;">Contractile Reserve</div>`;
   html += row('ΔLVOT VTI', '(Peak − Base) / Base × 100', crVti.toFixed(1), '%', {cls: crVti >= 20 ? 'badge-yes' : 'badge-no', label: crVti >= 20 ? '≥20% ✓' : '<20% ✗'});
@@ -840,13 +892,13 @@ function calcDSE() {
   let verdictClass, verdictTitle, verdictNote;
   if (trueSevere) {
     verdictClass = 'true'; verdictTitle = 'True Severe AS';
-    verdictNote = `Peak AVA ≤ 1.0 cm² AND peak mean gradient ≥ 40 mmHg — confirms true severe AS. ${hasContractileReserve ? 'Contractile reserve present (ΔLVOT VTI ≥20%) — AVR is indicated and likely to improve EF.' : 'No contractile reserve — higher surgical risk but AVR may still be beneficial. Consider Heart Team discussion and CT calcium scoring.'}`;
+    verdictNote = `Peak AVA ≤ 1.0 cm² AND mean gradient ≥ 40 mmHg at peak dose — confirms true severe AS. ${hasContractileReserve ? 'Contractile reserve present (ΔLVOT VTI ≥20%) — AVR is indicated and likely to improve EF.' : 'No contractile reserve — higher surgical risk but AVR may still be beneficial. Consider Heart Team discussion and CT calcium scoring.'}`;
   } else if (pseudoSevere) {
     verdictClass = 'pseudo'; verdictTitle = 'Pseudo-Severe AS';
     verdictNote = 'Peak AVA > 1.0 cm² at increased flow — confirms pseudo-severe AS. The valve area was underestimated at rest due to low cardiac output. True severity is moderate AS. Optimize medical therapy for LV dysfunction.';
   } else {
     verdictClass = 'indeterminate'; verdictTitle = 'Indeterminate';
-    verdictNote = `Peak AVA ≤ 1.0 cm² but mean gradient remains < 40 mmHg even at peak dobutamine. ${!hasContractileReserve ? 'No contractile reserve — severely impaired LV unable to generate adequate flow to open the valve. ' : ''}CT calcium scoring is the preferred next step (Men ≥ 2000 AU, Women ≥ 1600 AU = severe AS). Heart Team discussion required.`;
+    verdictNote = `Peak AVA ≤ 1.0 cm² but mean gradient remains < 40 mmHg even at peak dobutamine. ${!hasContractileReserve ? 'No contractile reserve — severely impaired LV unable to generate adequate flow to open the valve. ' : ''}CT calcium scoring is the preferred next step (severe AS likely: Men > 2000 AU, Women > 1200 AU). Heart Team discussion required.`;
   }
 
   html += `<div class="dse-verdict ${verdictClass}">
