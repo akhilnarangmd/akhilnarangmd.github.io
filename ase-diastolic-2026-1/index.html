@@ -278,7 +278,7 @@
   <div class="icon">🫀</div>
   <h1>Diastolic Function</h1>
   <p>2025 ASE Guidelines — Echocardiographic Assessment</p>
-  <div class="guideline-badge">JASE 2025 · Nagueh et al. · DOI 10.1016/j.echo.2025.01.009</div>
+  <div class="guideline-badge">JASE 2025 · Nagueh et al. · DOI 10.1016/j.echo.2025.03.011</div>
 </header>
 <nav class="main-nav">
   <button class="nav-btn active" onclick="showPage('home')">Algorithm</button>
@@ -532,7 +532,7 @@
 <div id="page-calculator" class="page">
   <div class="page-header">
     <h1>Diastolic Function Calculator</h1>
-    <p>Enter echocardiographic measurements to estimate LV filling pressure and diastolic dysfunction grade per the 2025 ASE Algorithm.</p>
+    <p>Enter echocardiographic measurements to estimate LV filling pressure and diastolic dysfunction grade per the 2025 ASE algorithm (Figure 3). Uses the fixed e' cutoffs shown on the Algorithm tab.</p>
   </div>
   <div class="disclaimer">
     ⚠️ <span>This tool is for educational reference only. Applies to patients in sinus rhythm without exclusion criteria (severe MR/MS, significant MAC, atrial fibrillation, heart transplant, non-cardiac PH, pericardial constriction, or LVAD).</span>
@@ -544,12 +544,8 @@
         <div class="card-title">📋 Patient Information</div>
         <div class="form-grid">
           <div class="form-group">
-            <label>Patient Age (years)</label>
+            <label>Patient Age (years) <em style="font-size:0.75rem; font-weight:400">(optional)</em></label>
             <input type="number" id="c-age" placeholder="e.g. 58" min="18" max="100">
-          </div>
-          <div class="form-group">
-            <label>LVEF (%)</label>
-            <input type="number" id="c-ef" placeholder="e.g. 55" min="10" max="80">
           </div>
         </div>
       </div>
@@ -585,7 +581,7 @@
       </div>
 
       <div class="card" style="margin-bottom:1rem;">
-        <div class="card-title">📊 Supplemental Parameters <span style="font-size:0.78rem; font-weight:400; color:#718096">(if available)</span></div>
+        <div class="card-title">📊 Supplemental Parameters <span style="font-size:0.78rem; font-weight:400; color:#718096">(needed when 1 or 2 primary variables are abnormal)</span></div>
         <div class="form-grid">
           <div class="form-group">
             <label>LA Volume Index (mL/m²)</label>
@@ -1806,97 +1802,131 @@ function showAgeRange(id) {
 }
 
 // ── Calculator ──
-function runCalculator() {
-  const age = parseFloat(document.getElementById('c-age').value);
-  const ef = parseFloat(document.getElementById('c-ef').value);
-  const sepE = parseFloat(document.getElementById('c-sep-e').value);
-  const latE = parseFloat(document.getElementById('c-lat-e').value);
-  const mitE = parseFloat(document.getElementById('c-mit-e').value);
-  const mitA = parseFloat(document.getElementById('c-mit-a').value);
-  const tr = parseFloat(document.getElementById('c-tr').value);
-  const pasp = parseFloat(document.getElementById('c-pasp').value);
-  const lavi = parseFloat(document.getElementById('c-lavi').value);
-  const lars = parseFloat(document.getElementById('c-lars').value);
-  const pvsd = parseFloat(document.getElementById('c-pvsd').value);
-  const ivrt = parseFloat(document.getElementById('c-ivrt').value);
+// Implements Figure 3 of the 2025 ASE guideline (Nagueh et al.): LAP estimation and DD grading in sinus rhythm.
+// Variables: reduced e' (septal ≤6, lateral ≤7, or average ≤6.5 cm/s); increased E/e' (average ≥14, septal ≥15, lateral ≥13);
+// TR velocity ≥2.8 m/s or PASP ≥35 mmHg. Supplemental: PV S/D ≤0.67, LARS ≤18%, LAVi >34 mL/m², IVRT ≤70 ms.
+function classifyDiastolic(d) {
+  const has = x => typeof x === 'number' && !isNaN(x);
+  const r = {vars: [], supp: [], path: [], notes: []};
+  const hasSep = has(d.sepE), hasLat = has(d.latE);
+  r.ea = d.mitE / d.mitA;
 
+  // Variable 1: e'
+  const avgE = hasSep && hasLat ? (d.sepE + d.latE) / 2 : null;
+  const eRed = (hasSep && d.sepE <= 6) || (hasLat && d.latE <= 7) || (avgE !== null && avgE <= 6.5);
+  r.eRed = eRed; r.avgE = avgE;
+  r.vars.push({name: "e'", text: `${hasSep ? 'Septal ' + d.sepE : ''}${hasSep && hasLat ? ', ' : ''}${hasLat ? 'Lateral ' + d.latE : ''}${avgE !== null ? ', Avg ' + avgE.toFixed(1) : ''} cm/s`, abn: eRed, label: eRed ? 'reduced' : 'normal'});
+
+  // Variable 2: E/e'
+  let ee, eeAbn, eeLabel;
+  if (avgE !== null) { ee = d.mitE / avgE; eeAbn = ee >= 14; eeLabel = "Average E/e'"; r.eeCut = '≥14'; }
+  else if (hasSep) { ee = d.mitE / d.sepE; eeAbn = ee >= 15; eeLabel = "Septal E/e'"; r.eeCut = '≥15'; }
+  else { ee = d.mitE / d.latE; eeAbn = ee >= 13; eeLabel = "Lateral E/e'"; r.eeCut = '≥13'; }
+  r.ee = ee; r.eeAbn = eeAbn;
+  r.vars.push({name: eeLabel, text: ee.toFixed(1), abn: eeAbn, label: eeAbn ? 'increased (' + r.eeCut + ')' : 'normal'});
+
+  // Variable 3: TR velocity / PASP
+  const trAvail = has(d.tr) || has(d.pasp);
+  const trAbn = (has(d.tr) && d.tr >= 2.8) || (has(d.pasp) && d.pasp >= 35);
+  r.trAvail = trAvail; r.trAbn = trAbn;
+  if (trAvail) r.vars.push({name: 'TR velocity / PASP', text: `${has(d.tr) ? d.tr + ' m/s' : ''}${has(d.tr) && has(d.pasp) ? ', ' : ''}${has(d.pasp) ? d.pasp + ' mmHg' : ''}`, abn: trAbn, label: trAbn ? 'increased' : 'normal'});
+  else { r.vars.push({name: 'TR velocity / PASP', text: 'not entered', abn: null, label: 'unavailable'}); r.notes.push('TR velocity and PASP were not entered, so only two of the three variables could be assessed.'); }
+
+  // Supplemental parameters
+  const supp = [
+    ['PV S/D', d.pvsd, v => v <= 0.67, '≤0.67', ''],
+    ['LARS', d.lars, v => v <= 18, '≤18%', '%'],
+    ['LAVi', d.lavi, v => v > 34, '>34 mL/m²', ' mL/m²'],
+    ['IVRT', d.ivrt, v => v <= 70, '≤70 ms', ' ms']
+  ];
+  supp.forEach(s => { if (has(s[1])) r.supp.push({name: s[0], text: s[1] + s[4], abn: s[2](s[1]), cut: s[3]}); });
+  const suppAbn = r.supp.filter(s => s.abn).length;
+  r.suppAbn = suppAbn;
+
+  const nAbn = [eRed, eeAbn, trAbn].filter(Boolean).length;
+  r.nAbn = nAbn;
+  const gradeByEA = () => r.ea >= 2 ? 'grade3' : 'grade2';
+  let needSupp = false;
+
+  if (nAbn === 3) {
+    r.path.push('All three variables abnormal → increased LAP.');
+    r.lap = 'elevated'; r.grade = gradeByEA();
+  } else if (nAbn === 0) {
+    r.path.push(trAvail ? 'All three variables normal.' : "e' and E/e' normal; TR/PASP unavailable.");
+    r.lap = 'normal'; r.grade = 'normal';
+  } else if (eRed && !eeAbn && !trAbn) {
+    r.path.push("Only e' reduced.");
+    if (r.ea <= 0.8) { r.path.push(`E/A ${r.ea.toFixed(2)} ≤0.8 → normal LAP.`); r.lap = 'normal'; r.grade = 'grade1'; }
+    else { r.path.push(`E/A ${r.ea.toFixed(2)} >0.8 → supplemental parameters required.`); needSupp = true; }
+  } else {
+    r.path.push(nAbn === 2 ? 'Two of three variables abnormal → supplemental parameters required.' : (eeAbn ? "Only E/e' increased" : 'Only TR velocity/PASP increased') + ' → supplemental parameters required.');
+    needSupp = true;
+  }
+
+  if (needSupp) {
+    if (r.supp.length === 0) {
+      r.lap = 'indeterminate'; r.grade = 'indeterminate';
+      r.path.push('No supplemental parameters entered.');
+    } else if (suppAbn >= 1) {
+      r.lap = 'elevated'; r.grade = gradeByEA();
+      r.path.push(`${suppAbn} supplemental parameter${suppAbn > 1 ? 's' : ''} abnormal → increased LAP.`);
+    } else {
+      r.lap = 'normal'; r.grade = 'grade1';
+      r.path.push('No supplemental parameter abnormal → normal LAP.');
+      if (r.supp.length < 3) r.notes.push('Only ' + r.supp.length + ' supplemental parameter' + (r.supp.length > 1 ? 's were' : ' was') + ' entered. Normal LAP is more secure when PV S/D, LARS, and LAVi are all available and normal.');
+    }
+  }
+  if (r.lap === 'elevated') r.path.push(`E/A ${r.ea.toFixed(2)} ${r.ea >= 2 ? '≥2 → Grade 3' : '<2 → Grade 2'}.`);
+
+  // Age-specific e' note (alternative cutoffs; does not change the Figure 3 result)
+  if (has(d.age)) {
+    let s, l, a;
+    if (d.age <= 39) { s = 7; l = 10; a = 9; } else if (d.age <= 65) { s = 6; l = 8; a = 7; } else { s = 6; l = 7; a = 6.5; }
+    const ageRed = (hasSep && d.sepE <= s) || (hasLat && d.latE <= l) || (avgE !== null && avgE <= a);
+    if (ageRed !== eRed) r.notes.push(`Using age-specific cutoffs for age ${d.age} (septal ≤${s}, lateral ≤${l}, average ≤${a} cm/s), e' would be classified as ${ageRed ? 'reduced' : 'normal'}. The result above uses the fixed Figure 3 cutoffs.`);
+  }
+  return r;
+}
+
+function runCalculator() {
+  const g = id => parseFloat(document.getElementById(id).value);
+  const d = {age: g('c-age'), sepE: g('c-sep-e'), latE: g('c-lat-e'), mitE: g('c-mit-e'), mitA: g('c-mit-a'),
+             tr: g('c-tr'), pasp: g('c-pasp'), lavi: g('c-lavi'), lars: g('c-lars'), pvsd: g('c-pvsd'), ivrt: g('c-ivrt')};
   const container = document.getElementById('calc-result-content');
 
-  if (isNaN(age) || isNaN(sepE) || isNaN(latE) || isNaN(mitE) || isNaN(mitA)) {
-    container.innerHTML = `<div class="result-box elevated visible"><div class="result-title">⚠ Missing Required Fields</div><div class="result-detail">Please enter: Age, Septal e', Lateral e', Mitral E, and Mitral A velocities.</div></div>`;
+  if ((isNaN(d.sepE) && isNaN(d.latE)) || isNaN(d.mitE) || isNaN(d.mitA) || d.mitA <= 0 || d.sepE <= 0 || d.latE <= 0) {
+    container.innerHTML = `<div class="result-box elevated visible"><div class="result-title">⚠ Missing Required Fields</div><div class="result-detail">Please enter: Septal and/or Lateral e', Mitral E, and Mitral A velocities.</div></div>`;
     return;
   }
 
-  let sepCutoff, latCutoff, avgCutoff;
-  if (age <= 39) { sepCutoff = 7; latCutoff = 10; avgCutoff = 9; }
-  else if (age <= 65) { sepCutoff = 6; latCutoff = 8; avgCutoff = 7; }
-  else { sepCutoff = 6; latCutoff = 7; avgCutoff = 6.5; }
-
-  const avgE = (sepE + latE) / 2;
-  const eprimeReduced = sepE <= sepCutoff || latE <= latCutoff || avgE <= avgCutoff;
-  const ea = mitE / mitA;
-  const avgEE = !isNaN(mitE) && !isNaN(avgE) ? mitE / avgE : NaN;
-
-  let markers = [];
-  let markerDetails = [];
-  if (!isNaN(avgEE) && avgEE > 14) {
-    markers.push('ee'); markerDetails.push(`E/e' avg = ${avgEE.toFixed(1)} <span class="val abnormal">&gt;14 ✓</span>`);
-  } else if (!isNaN(avgEE)) {
-    markerDetails.push(`E/e' avg = ${avgEE.toFixed(1)} <span class="val normal">normal</span>`);
-  }
-  const trAbnormal = (!isNaN(tr) && tr >= 2.8) || (!isNaN(pasp) && pasp >= 35);
-  if (trAbnormal) {
-    markers.push('tr');
-    markerDetails.push(`TR vel = ${isNaN(tr)?'?':tr} m/s${!isNaN(pasp)?', PASP = '+pasp+' mmHg':''} <span class="val abnormal">elevated ✓</span>`);
-  } else {
-    if (!isNaN(tr)) markerDetails.push(`TR vel = ${tr} m/s <span class="val normal">normal</span>`);
-  }
-  if (!isNaN(lars) && lars <= 18) {
-    markers.push('lars'); markerDetails.push(`LARS = ${lars}% <span class="val abnormal">≤18% ✓</span>`);
-  } else if (!isNaN(lars)) {
-    markerDetails.push(`LARS = ${lars}% <span class="val normal">normal</span>`);
-  }
-
-  let suppDetails = [];
-  if (!isNaN(lavi)) suppDetails.push(`LAVi = ${lavi} mL/m² — ${lavi > 34 ? '<span class="val abnormal">elevated</span>' : '<span class="val normal">normal</span>'}`);
-  if (!isNaN(pvsd)) suppDetails.push(`PV S/D = ${pvsd} — ${pvsd <= 0.67 ? '<span class="val abnormal">suggests ↑ LAP</span>' : '<span class="val normal">normal</span>'}`);
-  if (!isNaN(ivrt)) suppDetails.push(`IVRT = ${ivrt} ms — ${ivrt <= 70 ? '<span class="val abnormal">suggests ↑ LAP</span>' : ivrt >= 110 ? '<span class="val normal">suggests normal LAP</span>' : '<span style="color:#718096">indeterminate</span>'}`);
-
-  const needForDD = eprimeReduced ? 1 : 2;
-  const hasDD = markers.length >= needForDD;
-
-  let resultClass, resultTitle, resultText;
-
-  if (!hasDD && !eprimeReduced) {
-    resultClass = 'normal';
-    resultTitle = '✅ Normal Diastolic Function';
-    resultText = `e' is preserved (Septal ${sepE} cm/s, Lateral ${latE} cm/s, Avg ${avgE.toFixed(1)} cm/s) and fewer than 2 LAP markers are abnormal. E/A = ${ea.toFixed(2)}.`;
-  } else if (!hasDD && eprimeReduced) {
-    resultClass = 'grade1';
-    resultTitle = '🟡 Grade 1 Diastolic Dysfunction';
-    resultText = `Reduced e' (Septal ${sepE} cm/s, Lateral ${latE} cm/s — below age-${age} cutoffs: Sep ≤${sepCutoff}, Lat ≤${latCutoff}) with E/A ≤0.8 (${ea.toFixed(2)}) and no significant LAP elevation. This represents impaired relaxation with normal mean LAP. <br><br><strong>If symptomatic:</strong> Consider diastolic exercise echocardiography.`;
-  } else if (ea < 2) {
-    resultClass = 'grade2';
-    resultTitle = '🔴 Grade 2 Diastolic Dysfunction';
-    resultText = `Diastolic dysfunction with mild–moderate LAP elevation. E/A = ${ea.toFixed(2)} (0.8–2 range = pseudonormal). ${markers.length} LAP marker(s) abnormal.`;
-  } else {
-    resultClass = 'grade3';
-    resultTitle = '🔴🔴 Grade 3 Diastolic Dysfunction';
-    resultText = `Restrictive filling pattern with marked LAP elevation. E/A = ${ea.toFixed(2)} (≥2). Multiple LAP markers typically abnormal.`;
-  }
-
-  let suppHTML = suppDetails.length > 0 ? `<div style="margin-top:0.75rem; padding-top:0.75rem; border-top:1px solid rgba(0,0,0,0.08);"><strong>Supplemental:</strong><br>${suppDetails.join('<br>')}</div>` : '';
+  const r = classifyDiastolic(d);
+  const T = {
+    normal: ['normal', '✅ Normal Diastolic Function', 'Normal LAP.'],
+    grade1: ['grade1', '🟡 Grade 1 Diastolic Dysfunction', 'Normal LAP. <strong>If symptomatic:</strong> consider diastolic exercise echocardiography.'],
+    grade2: ['grade2', '🔴 Grade 2 Diastolic Dysfunction', 'Increased LAP.'],
+    grade3: ['grade3', '🔴🔴 Grade 3 Diastolic Dysfunction', 'Increased LAP (restrictive filling).'],
+    indeterminate: ['indeterminate', '⚪ Indeterminate', 'LAP and grade cannot be determined from the three primary variables alone. Enter PV S/D, LARS, LAVi, or IVRT. If none are available, use the supplemental methods (PR end-diastolic velocity ≥2 m/s, L-wave ≥50 cm/s, Ar-A &gt;30 ms, Valsalva E/A drop ≥50%).']
+  }[r.grade];
+  const pill = v => v.abn === null ? '<span style="color:#718096">' + v.label + '</span>' : `<span class="val ${v.abn ? 'abnormal' : 'normal'}">${v.label}</span>`;
+  const varsHTML = r.vars.map(v => `${v.name}: ${v.text} — ${pill(v)}`).join('<br>');
+  const suppHTML = r.supp.length ? `<div style="margin-top:0.75rem; padding-top:0.75rem; border-top:1px solid rgba(0,0,0,0.08);"><strong>Supplemental parameters:</strong><br>${r.supp.map(s => `${s.name}: ${s.text} — <span class="val ${s.abn ? 'abnormal' : 'normal'}">${s.abn ? 'abnormal (' + s.cut + ')' : 'normal'}</span>`).join('<br>')}</div>` : '';
+  const notesHTML = r.notes.length ? `<div style="margin-top:0.75rem; padding-top:0.75rem; border-top:1px solid rgba(0,0,0,0.08); font-size:0.8rem;">${r.notes.join('<br><br>')}</div>` : '';
 
   container.innerHTML = `
-    <div class="result-box ${resultClass} visible">
-      <div class="result-title">${resultTitle}</div>
+    <div class="result-box ${T[0]} visible">
+      <div class="result-title">${T[1]}</div>
       <div class="result-detail">
-        ${resultText}
+        ${T[2]} E/A = ${r.ea.toFixed(2)}.
         <div style="margin-top:0.75rem;">
-          <strong>Step 2 Markers:</strong><br>
-          ${markerDetails.join('<br>') || '<em>Insufficient data for markers</em>'}
+          <strong>Figure 3 variables (${r.nAbn} abnormal):</strong><br>
+          ${varsHTML}
+        </div>
+        <div style="margin-top:0.75rem;">
+          <strong>Pathway:</strong><br>
+          ${r.path.join('<br>')}
         </div>
         ${suppHTML}
+        ${notesHTML}
       </div>
     </div>
     <p style="font-size:0.77rem; color:#718096; margin-top:0.75rem; padding:0.5rem;">
@@ -1968,7 +1998,7 @@ function calcPH() {
     result.innerHTML = `<div class="result-title">🔴 Elevated LAP — Group II (Post-capillary) PH likely</div><div class="result-detail">E/A = ${ea.toFixed(2)} ≥2. Favors left-heart disease driving PH.</div>`;
   } else {
     if (!isNaN(lars)) {
-      if (lars <= 16) {
+      if (lars <= 18) {
         result.classList.add('elevated');
         result.innerHTML = `<div class="result-title">🔴 Elevated LAP</div><div class="result-detail">E/A = ${ea.toFixed(2)} (indeterminate range) but LARS = ${lars}% ≤18% → elevated LAP per Figure 6 algorithm. Group II PH likely.</div>`;
       } else if (lars > 18) {
